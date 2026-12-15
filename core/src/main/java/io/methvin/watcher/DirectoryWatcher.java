@@ -480,7 +480,7 @@ public class DirectoryWatcher {
       } else {
         FileHash oldHash = pathHashes.put(path, newHash);
         if (oldHash != null) {
-          if (oldHash == newHash) {
+          if (oldHash.equals(newHash)) {
             // Creates might occur just before we traverse and notify for files in a new directory.
             // We generally want to skip the duplicate if the hash has not changed.
             logger.debug("Skipping duplicate create event for file [{}].", path);
