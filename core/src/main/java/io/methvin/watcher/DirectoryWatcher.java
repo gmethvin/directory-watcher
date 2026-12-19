@@ -259,8 +259,8 @@ public class DirectoryWatcher {
   }
 
   public void close() throws IOException {
-    watchService.close();
     closed = true;
+    watchService.close();
   }
 
   public boolean isClosed() {
@@ -449,6 +449,10 @@ public class DirectoryWatcher {
   // Internal method to be used by registerAll
   private void register(Path directory, boolean useFileTreeModifier, Path context)
       throws IOException {
+    if (closed) {
+      logger.debug("Skipping registration of [{}] because the watcher is closing.", directory);
+      return;
+    }
     logger.debug("Registering [{}].", directory);
     Watchable watchable = isMac ? new WatchablePath(directory) : directory;
     WatchEvent.Modifier[] modifiers =
@@ -457,7 +461,16 @@ public class DirectoryWatcher {
             : new WatchEvent.Modifier[] {};
     WatchEvent.Kind<?>[] kinds =
         new WatchEvent.Kind<?>[] {ENTRY_CREATE, ENTRY_DELETE, ENTRY_MODIFY};
-    WatchKey watchKey = watchable.register(watchService, kinds, modifiers);
+    WatchKey watchKey;
+    try {
+      watchKey = watchable.register(watchService, kinds, modifiers);
+    } catch (ClosedWatchServiceException e) {
+      if (closed) {
+        logger.debug("Skipping registration of [{}] because the watcher is closing.", directory);
+        return;
+      }
+      throw e;
+    }
     keyRoots.put(watchKey, directory);
     registeredPathToRootPath.put(directory, context);
   }
